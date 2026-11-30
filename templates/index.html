@@ -1,16 +1,14 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>AI Language Translation Tool</title>
 
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-
 </head>
 
 <body>
@@ -34,24 +32,20 @@
         <div class="dropdowns">
 
             <select name="source_lang">
-
                 <option value="auto" {% if source_lang=="auto" %}selected{% endif %}>Auto Detect</option>
                 <option value="en" {% if source_lang=="en" %}selected{% endif %}>English</option>
                 <option value="hi" {% if source_lang=="hi" %}selected{% endif %}>Hindi</option>
                 <option value="fr" {% if source_lang=="fr" %}selected{% endif %}>French</option>
                 <option value="es" {% if source_lang=="es" %}selected{% endif %}>Spanish</option>
                 <option value="de" {% if source_lang=="de" %}selected{% endif %}>German</option>
-
             </select>
 
             <select name="target_lang">
-
                 <option value="hi" {% if target_lang=="hi" %}selected{% endif %}>Hindi</option>
                 <option value="en" {% if target_lang=="en" %}selected{% endif %}>English</option>
                 <option value="fr" {% if target_lang=="fr" %}selected{% endif %}>French</option>
                 <option value="es" {% if target_lang=="es" %}selected{% endif %}>Spanish</option>
                 <option value="de" {% if target_lang=="de" %}selected{% endif %}>German</option>
-
             </select>
 
         </div>
@@ -72,6 +66,16 @@
         </div>
 
     </form>
+
+    <!-- Error Message -->
+
+    {% if error_message %}
+    <div class="error-message">
+        {{ error_message }}
+    </div>
+    {% endif %}
+
+    <!-- Translation Output -->
 
     {% if translated_text %}
 
@@ -106,16 +110,12 @@
             <button
                 class="history-clear"
                 onclick="clearHistory()">
-
                 Clear History
-
             </button>
 
         </div>
 
-        <div id="historyList">
-
-        </div>
+        <div id="historyList"></div>
 
     </div>
 

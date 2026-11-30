@@ -1135,3 +1135,15 @@ p {
     }
 
 }
+
+.error-message {
+    margin-top: 18px;
+    padding: 15px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #b42345;
+    border-left: 5px solid #ff4d6d;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    overflow-wrap: break-word;
+}
