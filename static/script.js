@@ -1,3 +1,4 @@
+
 const HISTORY_KEY = "translationHistory";
 
 // ==========================
@@ -5,7 +6,11 @@ const HISTORY_KEY = "translationHistory";
 // ==========================
 
 function getHistory() {
-    return JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+    try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+    } catch (error) {
+        return [];
+    }
 }
 
 // ==========================
@@ -17,6 +22,30 @@ function saveHistory(history) {
 }
 
 // ==========================
+// Check Failed Translation
+// ==========================
+
+function isFailedTranslation(text) {
+
+    if (!text) return true;
+
+    const value = text.trim().toLowerCase();
+
+    const errorMessages = [
+        "translation is temporarily unavailable",
+        "translation service is temporarily unavailable",
+        "please try again",
+        "error 500",
+        "server error",
+        "internal server error",
+        "service unavailable",
+        "failed to translate"
+    ];
+
+    return errorMessages.some(message => value.includes(message));
+}
+
+// ==========================
 // Add Translation
 // ==========================
 
@@ -24,8 +53,12 @@ function addHistory(original, translated, source, target) {
 
     if (!original || !translated) return;
 
+    // Never save error messages
+    if (isFailedTranslation(translated)) return;
+
     let history = getHistory();
 
+    // Prevent duplicate entries
     const exists = history.some(item =>
         item.original === original &&
         item.translated === translated &&
@@ -46,7 +79,20 @@ function addHistory(original, translated, source, target) {
     saveHistory(history);
 
     loadHistory();
+}
 
+// ==========================
+// Escape HTML
+// ==========================
+
+function escapeHTML(text) {
+
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
 }
 
 // ==========================
@@ -66,13 +112,15 @@ function loadHistory() {
     if (history.length === 0) {
 
         historyList.innerHTML =
-        `<p class="no-history">No translation history yet.</p>`;
+            `<p class="no-history">No translation history yet.</p>`;
 
         return;
-
     }
 
-    history.forEach((item,index)=>{
+    history.forEach((item, index) => {
+
+        // Remove any previously stored error entries
+        if (isFailedTranslation(item.translated)) return;
 
         historyList.innerHTML += `
 
@@ -80,7 +128,7 @@ function loadHistory() {
 
             <div class="history-top">
 
-                <h3>${item.source} ➜ ${item.target}</h3>
+                <h3>${escapeHTML(item.source)} ➜ ${escapeHTML(item.target)}</h3>
 
                 <button
                     class="delete-btn"
@@ -93,16 +141,14 @@ function loadHistory() {
             </div>
 
             <p class="history-time">
-
-                ${item.time}
-
+                ${escapeHTML(item.time || "")}
             </p>
 
             <div class="history-item">
 
                 <strong>Original</strong>
 
-                <p>${item.original}</p>
+                <p>${escapeHTML(item.original)}</p>
 
             </div>
 
@@ -110,7 +156,7 @@ function loadHistory() {
 
                 <strong>Translated</strong>
 
-                <p>${item.translated}</p>
+                <p>${escapeHTML(item.translated)}</p>
 
             </div>
 
@@ -126,96 +172,121 @@ function loadHistory() {
 // Delete One History
 // ==========================
 
-function deleteHistory(index){
+function deleteHistory(index) {
 
-    let history=getHistory();
+    let history = getHistory();
 
-    history.splice(index,1);
+    history.splice(index, 1);
 
     saveHistory(history);
 
     loadHistory();
-
 }
 
 // ==========================
 // Clear History
 // ==========================
 
-function clearHistory(){
+function clearHistory() {
 
-    if(confirm("Delete all translation history?")){
+    if (confirm("Delete all translation history?")) {
 
         localStorage.removeItem(HISTORY_KEY);
 
         loadHistory();
-
     }
-
 }
 
 // ==========================
 // Clear Translator
 // ==========================
 
-function clearForm(){
+function clearForm() {
 
-    // Clear textarea
-    document.querySelector("textarea").value="";
+    // Clear text
+    const textarea = document.querySelector("textarea");
 
-    // Reset dropdowns
-    document.querySelector("select[name='source_lang']").selectedIndex=0;
-    document.querySelector("select[name='target_lang']").selectedIndex=0;
-
-    // Hide translated output
-    const output=document.querySelector(".output");
-
-    if(output){
-
-        output.style.display="none";
-
+    if (textarea) {
+        textarea.value = "";
     }
 
+    // Reset dropdowns
+    const sourceSelect = document.querySelector(
+        "select[name='source_lang']"
+    );
+
+    const targetSelect = document.querySelector(
+        "select[name='target_lang']"
+    );
+
+    if (sourceSelect) {
+        sourceSelect.selectedIndex = 0;
+    }
+
+    if (targetSelect) {
+        targetSelect.selectedIndex = 0;
+    }
+
+    // Hide translated output
+    const output = document.querySelector(".output");
+
+    if (output) {
+        output.style.display = "none";
+    }
 }
 
 // ==========================
 // Initialize
 // ==========================
 
-document.addEventListener("DOMContentLoaded",()=>{
+document.addEventListener("DOMContentLoaded", () => {
 
     loadHistory();
 
-    const original=document.querySelector(".original-text");
+    const original = document.querySelector(".original-text");
 
-    const translated=document.querySelector(".translated-text");
+    const translated = document.querySelector(".translated-text");
 
-    if(original && translated){
+    if (original && translated) {
 
-        const source=document.querySelector("select[name='source_lang']").selectedOptions[0].text;
-
-        const target=document.querySelector("select[name='target_lang']").selectedOptions[0].text;
-
-        addHistory(
-
-            original.innerText.trim(),
-
-            translated.innerText.trim(),
-
-            source,
-
-            target
-
+        const sourceSelect = document.querySelector(
+            "select[name='source_lang']"
         );
 
+        const targetSelect = document.querySelector(
+            "select[name='target_lang']"
+        );
+
+        const source = sourceSelect
+            ? sourceSelect.selectedOptions[0].text
+            : "Unknown";
+
+        const target = targetSelect
+            ? targetSelect.selectedOptions[0].text
+            : "Unknown";
+
+        const originalText = original.innerText.trim();
+
+        const translatedText = translated.innerText.trim();
+
+        // Save only successful translations
+        if (!isFailedTranslation(translatedText)) {
+
+            addHistory(
+                originalText,
+                translatedText,
+                source,
+                target
+            );
+        }
     }
 
 });
 
-// Make functions available globally
+// ==========================
+// Global Functions
+// ==========================
 
 window.deleteHistory = deleteHistory;
-
 window.clearHistory = clearHistory;
-
 window.clearForm = clearForm;
