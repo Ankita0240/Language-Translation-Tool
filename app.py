@@ -1,9 +1,11 @@
+
 from flask import Flask, render_template, request
 from deep_translator import GoogleTranslator
+import time
 
 app = Flask(__name__)
 
-# Cache translations
+# Cache only successful translations
 translation_cache = {}
 
 @app.route("/", methods=["GET", "POST"])
@@ -16,29 +18,45 @@ def index():
 
     if request.method == "POST":
 
-        input_text = request.form["text"].strip()
-        source_lang = request.form["source_lang"]
-        target_lang = request.form["target_lang"]
+        input_text = request.form.get("text", "").strip()
+        source_lang = request.form.get("source_lang", "auto")
+        target_lang = request.form.get("target_lang", "hi")
 
-        # Unique cache key
-        cache_key = (input_text, source_lang, target_lang)
+        if input_text:
 
-        # Return cached translation if available
-        if cache_key in translation_cache:
-            translated_text = translation_cache[cache_key]
+            cache_key = (input_text, source_lang, target_lang)
 
-        else:
-            try:
-                translated_text = GoogleTranslator(
-                    source=source_lang,
-                    target=target_lang
-                ).translate(input_text)
+            # Check successful translations first
+            if cache_key in translation_cache:
+                translated_text = translation_cache[cache_key]
 
-                # Save in cache
-                translation_cache[cache_key] = translated_text
+            else:
+                # Retry temporarily failed requests
+                for attempt in range(3):
+                    try:
+                        translated_text = GoogleTranslator(
+                            source=source_lang,
+                            target=target_lang
+                        ).translate(input_text)
 
-            except Exception:
-                translated_text = "Translation service is temporarily unavailable. Please try again."
+                        # Save only valid translations
+                        if translated_text:
+                            translation_cache[cache_key] = translated_text
+                            break
+
+                    except Exception:
+                        translated_text = ""
+
+                        # Wait before retrying
+                        if attempt < 2:
+                            time.sleep(1.5)
+
+                # Show friendly message only if all retries fail
+                if not translated_text:
+                    translated_text = (
+                        "Translation is temporarily unavailable. "
+                        "Please try again in a few moments."
+                    )
 
     return render_template(
         "index.html",
@@ -47,7 +65,6 @@ def index():
         source_lang=source_lang,
         target_lang=target_lang
     )
-
 
 if __name__ == "__main__":
     app.run(debug=True)
