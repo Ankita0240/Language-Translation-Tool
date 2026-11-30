@@ -7,7 +7,8 @@ const HISTORY_KEY = "translationHistory";
 
 function getHistory() {
     try {
-        return JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+        const history = JSON.parse(localStorage.getItem(HISTORY_KEY));
+        return Array.isArray(history) ? history : [];
     } catch (error) {
         return [];
     }
@@ -27,7 +28,7 @@ function saveHistory(history) {
 
 function isFailedTranslation(text) {
 
-    if (!text) return true;
+    if (!text || !text.trim()) return true;
 
     const value = text.trim().toLowerCase();
 
@@ -39,7 +40,16 @@ function isFailedTranslation(text) {
         "server error",
         "internal server error",
         "service unavailable",
-        "failed to translate"
+        "failed to translate",
+        "translation failed",
+        "too many requests",
+        "rate limit",
+        "temporarily busy",
+        "temporarily limiting requests",
+        "check your internet connection",
+        "no translation was returned",
+        "translation could not be completed",
+        "google translate is temporarily limiting"
     ];
 
     return errorMessages.some(message => value.includes(message));
@@ -53,7 +63,7 @@ function addHistory(original, translated, source, target) {
 
     if (!original || !translated) return;
 
-    // Never save error messages
+    // Never save failed translations
     if (isFailedTranslation(translated)) return;
 
     let history = getHistory();
@@ -77,7 +87,6 @@ function addHistory(original, translated, source, target) {
     });
 
     saveHistory(history);
-
     loadHistory();
 }
 
@@ -87,7 +96,7 @@ function addHistory(original, translated, source, target) {
 
 function escapeHTML(text) {
 
-    return String(text)
+    return String(text ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -107,9 +116,22 @@ function loadHistory() {
 
     const history = getHistory();
 
+    // Remove old failed translations from saved history
+    const validHistory = history.filter(item =>
+        item &&
+        item.original &&
+        item.translated &&
+        !isFailedTranslation(item.translated)
+    );
+
+    // Update storage if invalid entries were removed
+    if (validHistory.length !== history.length) {
+        saveHistory(validHistory);
+    }
+
     historyList.innerHTML = "";
 
-    if (history.length === 0) {
+    if (validHistory.length === 0) {
 
         historyList.innerHTML =
             `<p class="no-history">No translation history yet.</p>`;
@@ -117,13 +139,9 @@ function loadHistory() {
         return;
     }
 
-    history.forEach((item, index) => {
-
-        // Remove any previously stored error entries
-        if (isFailedTranslation(item.translated)) return;
+    validHistory.forEach((item, index) => {
 
         historyList.innerHTML += `
-
         <div class="history-card">
 
             <div class="history-top">
@@ -133,9 +151,7 @@ function loadHistory() {
                 <button
                     class="delete-btn"
                     onclick="deleteHistory(${index})">
-
                     Delete
-
                 </button>
 
             </div>
@@ -145,27 +161,18 @@ function loadHistory() {
             </p>
 
             <div class="history-item">
-
                 <strong>Original</strong>
-
                 <p>${escapeHTML(item.original)}</p>
-
             </div>
 
             <div class="history-item">
-
                 <strong>Translated</strong>
-
                 <p>${escapeHTML(item.translated)}</p>
-
             </div>
 
         </div>
-
         `;
-
     });
-
 }
 
 // ==========================
@@ -176,10 +183,19 @@ function deleteHistory(index) {
 
     let history = getHistory();
 
-    history.splice(index, 1);
+    // Remove invalid/error entries before deletion
+    history = history.filter(item =>
+        item &&
+        item.original &&
+        item.translated &&
+        !isFailedTranslation(item.translated)
+    );
+
+    if (index >= 0 && index < history.length) {
+        history.splice(index, 1);
+    }
 
     saveHistory(history);
-
     loadHistory();
 }
 
@@ -192,7 +208,6 @@ function clearHistory() {
     if (confirm("Delete all translation history?")) {
 
         localStorage.removeItem(HISTORY_KEY);
-
         loadHistory();
     }
 }
@@ -203,14 +218,12 @@ function clearHistory() {
 
 function clearForm() {
 
-    // Clear text
     const textarea = document.querySelector("textarea");
 
     if (textarea) {
         textarea.value = "";
     }
 
-    // Reset dropdowns
     const sourceSelect = document.querySelector(
         "select[name='source_lang']"
     );
@@ -227,11 +240,16 @@ function clearForm() {
         targetSelect.selectedIndex = 0;
     }
 
-    // Hide translated output
     const output = document.querySelector(".output");
 
     if (output) {
         output.style.display = "none";
+    }
+
+    const errorMessage = document.querySelector(".error-message");
+
+    if (errorMessage) {
+        errorMessage.style.display = "none";
     }
 }
 
@@ -244,7 +262,6 @@ document.addEventListener("DOMContentLoaded", () => {
     loadHistory();
 
     const original = document.querySelector(".original-text");
-
     const translated = document.querySelector(".translated-text");
 
     if (original && translated) {
@@ -266,10 +283,9 @@ document.addEventListener("DOMContentLoaded", () => {
             : "Unknown";
 
         const originalText = original.innerText.trim();
-
         const translatedText = translated.innerText.trim();
 
-        // Save only successful translations
+        // Save only valid translations
         if (!isFailedTranslation(translatedText)) {
 
             addHistory(
@@ -280,7 +296,6 @@ document.addEventListener("DOMContentLoaded", () => {
             );
         }
     }
-
 });
 
 // ==========================
